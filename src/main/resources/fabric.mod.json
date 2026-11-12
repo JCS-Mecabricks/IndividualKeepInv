@@ -23,9 +23,9 @@
 		"individualkeepinv.mixins.json"
 	],
 	"depends": {
-		"fabricloader": ">=0.18.6",
-		"minecraft": "~26.1",
-		"java": ">=21",
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
 		"fabric-api": "*"
 	},
 	"suggests": {
