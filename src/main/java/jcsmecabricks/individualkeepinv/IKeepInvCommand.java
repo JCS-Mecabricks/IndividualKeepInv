@@ -8,7 +8,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permission;
+import net.minecraft.server.permissions.Permissions;
 
 import static jcsmecabricks.individualkeepinv.KeepInvMap.kim;
 import static net.minecraft.commands.Commands.literal;
@@ -19,14 +19,14 @@ public class IKeepInvCommand {
         dispatcher.register(literal("ikeepinv")
 
                 .then(literal("getdefault")
-                        .requires (source -> source.permissions().hasPermission(Permission.Atom.create("command/level/2")))
+                        .requires (source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                         .executes(ctx -> {
                             ctx.getSource().sendSystemMessage(Component.nullToEmpty("The current default state is: " + kim.keepInvDefault));
                             return 1;
                         }))
 
                 .then(literal("default")
-                        .requires (source -> source.permissions().hasPermission(Permission.Atom.create("command/level/2")))
+                        .requires (source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
                         .then(Commands.argument("boolean", BoolArgumentType.bool())
                                 .executes(ctx -> {
                                     boolean bool = BoolArgumentType.getBool(ctx, "boolean");
@@ -37,10 +37,9 @@ public class IKeepInvCommand {
 
                 .then(literal("get")
                         .then(Commands.argument("target", EntityArgument.player())
-                                .requires(source -> source.permissions().hasPermission(Permission.Atom.create("command/level/0")))
                                 .executes(ctx -> {
                                     ServerPlayer player = EntityArgument.getPlayer(ctx, "target");
-                                    if (ctx.getSource().permissions().hasPermission(Permission.Atom.create("command/level/2"))) {  // hasPermissionLevel also works for permission levels above specified, so this works for permission level 4 as well
+                                    if (ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
                                         ctx.getSource().sendSystemMessage(Component.nullToEmpty(player.getName().getString() + "'s inventory state is currently: " + KeepInvMap.getPlayerState(player)));
                                     }
                                     else if (player.equals(ctx.getSource().getPlayer())) { // checks if player executing command is the same as the player passed to the command
@@ -58,7 +57,7 @@ public class IKeepInvCommand {
                                         .executes(ctx -> {
                                             ServerPlayer player = EntityArgument.getPlayer(ctx, "target");
                                             boolean bool = BoolArgumentType.getBool(ctx, "boolean");
-                                            if (ctx.getSource().permissions().hasPermission(Permission.Atom.create("command/level/2"))) {  // hasPermissionLevel also works for permission levels above specified, so this works for permission level 4 as well
+                                            if (ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
                                                 KeepInvMap.setPlayerState(player, bool);
                                                 ctx.getSource().sendSystemMessage(Component.nullToEmpty(player.getName().getString() + "'s inventory state has been set to: " + bool));
                                             }
