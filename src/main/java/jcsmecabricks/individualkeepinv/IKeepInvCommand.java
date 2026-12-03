@@ -2,10 +2,13 @@ package jcsmecabricks.individualkeepinv;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.GameProfileArgument;
+import net.minecraft.server.players.NameAndId;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permission;
@@ -36,15 +39,16 @@ public class IKeepInvCommand {
                                 })))
 
                 .then(literal("get")
-                        .then(Commands.argument("target", EntityArgument.player())
+                        .then(Commands.argument("target", GameProfileArgument.gameProfile())
                                 .requires(source -> source.permissions().hasPermission(Permission.Atom.create("command/level/0")))
                                 .executes(ctx -> {
-                                    ServerPlayer player = EntityArgument.getPlayer(ctx, "target");
+                                    NameAndId player = singleProfile(ctx);
+                                    if (player == null) return 0;
                                     if (ctx.getSource().permissions().hasPermission(Permission.Atom.create("command/level/2"))) {  // hasPermissionLevel also works for permission levels above specified, so this works for permission level 4 as well
-                                        ctx.getSource().sendSystemMessage(Component.nullToEmpty(player.getName().getString() + "'s inventory state is currently: " + KeepInvMap.getPlayerState(player)));
+                                        ctx.getSource().sendSystemMessage(Component.nullToEmpty(player.name() + "'s inventory state is currently: " + getPlayerState(ctx.getSource(), player)));
                                     }
-                                    else if (player.equals(ctx.getSource().getPlayer())) { // checks if player executing command is the same as the player passed to the command
-                                        ctx.getSource().sendSystemMessage(Component.nullToEmpty(player.getName().getString() + "'s inventory state is currently: " + KeepInvMap.getPlayerState(player)));
+                                    else if (isSelf(ctx.getSource(), player)) { // checks if player executing command is the same as the player passed to the command
+                                        ctx.getSource().sendSystemMessage(Component.nullToEmpty(player.name() + "'s inventory state is currently: " + getPlayerState(ctx.getSource(), player)));
                                     }
                                     else {
                                         ctx.getSource().sendFailure(Component.nullToEmpty("Non-OP players cannot view other player's inventory states."));
@@ -53,23 +57,48 @@ public class IKeepInvCommand {
                                 })))
 
                 .then(literal("set")
-                        .then(Commands.argument("target", EntityArgument.player())
+                        .then(Commands.argument("target", GameProfileArgument.gameProfile())
                                 .then(Commands.argument("boolean", BoolArgumentType.bool())
                                         .executes(ctx -> {
-                                            ServerPlayer player = EntityArgument.getPlayer(ctx, "target");
+                                            NameAndId player = singleProfile(ctx);
+                                            if (player == null) return 0;
                                             boolean bool = BoolArgumentType.getBool(ctx, "boolean");
                                             if (ctx.getSource().permissions().hasPermission(Permission.Atom.create("command/level/2"))) {  // hasPermissionLevel also works for permission levels above specified, so this works for permission level 4 as well
-                                                KeepInvMap.setPlayerState(player, bool);
-                                                ctx.getSource().sendSystemMessage(Component.nullToEmpty(player.getName().getString() + "'s inventory state has been set to: " + bool));
+                                                setPlayerState(ctx.getSource(), player, bool);
+                                                ctx.getSource().sendSystemMessage(Component.nullToEmpty(player.name() + "'s inventory state has been set to: " + bool));
                                             }
-                                            else if (player.equals(ctx.getSource().getPlayer())) { // checks if player executing command is the same as the player passed to the command
-                                                KeepInvMap.setPlayerState(player, bool);
-                                                ctx.getSource().sendSystemMessage(Component.nullToEmpty(player.getName().getString() + "'s inventory state has been set to: " + bool));
+                                            else if (isSelf(ctx.getSource(), player)) { // checks if player executing command is the same as the player passed to the command
+                                                setPlayerState(ctx.getSource(), player, bool);
+                                                ctx.getSource().sendSystemMessage(Component.nullToEmpty(player.name() + "'s inventory state has been set to: " + bool));
                                             }
                                             else {
                                                 ctx.getSource().sendFailure(Component.nullToEmpty("Non-OP players cannot alter other player's inventory states."));
                                             }
                                             return 1;
                                         })))));
+    }
+
+    private static NameAndId singleProfile(CommandContext<CommandSourceStack> context)
+            throws CommandSyntaxException {
+        var profiles = GameProfileArgument.getGameProfiles(context, "target");
+        if (profiles.size() == 1) return profiles.iterator().next();
+        context.getSource().sendFailure(Component.literal("Specify exactly one player."));
+        return null;
+    }
+
+    private static boolean isSelf(CommandSourceStack source, NameAndId target) {
+        ServerPlayer player = source.getPlayer();
+        return player != null && player.getUUID().equals(target.id());
+    }
+
+    private static boolean getPlayerState(CommandSourceStack source, NameAndId target) {
+        KeepInvMap map = KeepInvMap.get(source.getServer().overworld());
+        return map.invStateMap.getOrDefault(target.id(), map.keepInvDefault);
+    }
+
+    private static void setPlayerState(CommandSourceStack source, NameAndId target, boolean enabled) {
+        KeepInvMap map = KeepInvMap.get(source.getServer().overworld());
+        map.invStateMap.put(target.id(), enabled);
+        map.setDirty();
     }
 }
